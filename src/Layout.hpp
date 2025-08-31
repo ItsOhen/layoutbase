@@ -1,77 +1,30 @@
+#include "src/desktop/DesktopTypes.hpp"
 #include <hyprutils/math/Box.hpp>
 #include <src/layout/IHyprLayout.hpp>
 
-struct Window {
-    PHLWINDOW window;
-    CBox      wRect;
-};
-
-class Node {
-  public:
-    enum Type {
-        SPLIT,
-        LEAF
-    };
-    enum LeafType {
-        WINDOW,
-        ACCORDION
-    };
-    enum SplitDir {
-        HORIZONTAL,
-        VERTICAL
-    };
-
-    Node();
-
-    bool isSplit() const {
-        return type == Type::SPLIT;
-    };
-    bool isLeaf() const {
-        return type == Type::LEAF;
-    };
-    bool isWindow() const {
-        return leafType == LeafType::WINDOW;
-    };
-    bool isAccordion() const {
-        return leafType == LeafType::ACCORDION;
-    };
-    Window getWindow() const {
-        return window;
-    };
-    const std::vector<Window>& getWindows() const {
-        return windows;
-    };
-    uint getIndex() const {
-        return index;
-    };
-    void setIndex(uint i) {
-        index = i;
-    };
-    Node* getFirst() const {
-        return first.get();
-    };
-    Node* getSecond() const {
-        return second.get();
-    };
-
-    void recalc(const CBox& rect);
-
-  private:
-    Type                type;
-    LeafType            leafType;
-    SplitDir            splitDir;
-
-    SP<Node>            first;
-    SP<Node>            second;
-    Window              window;
-    std::vector<Window> windows;
-    uint                index;
-};
-
-class Workspace {};
-
 class Layout : public IHyprLayout {
   public:
-  private:
-    std::vector<Workspace> workspaces;
+    Layout() {};
+
+    /* IHyprLayout garbage */
+    virtual void                     onWindowCreatedTiling(PHLWINDOW, eDirection direction = DIRECTION_DEFAULT);
+    virtual void                     onWindowRemovedTiling(PHLWINDOW);
+    virtual bool                     isWindowTiled(PHLWINDOW);
+    virtual void                     recalculateMonitor(const MONITORID&);
+    virtual void                     recalculateWindow(PHLWINDOW);
+    virtual void                     onBeginDragWindow();
+    virtual void                     resizeActiveWindow(const Vector2D&, eRectCorner corner = CORNER_NONE, PHLWINDOW pWindow = nullptr);
+    virtual void                     fullscreenRequestForWindow(PHLWINDOW pWindow, const eFullscreenMode CURRENT_EFFECTIVE_MODE, const eFullscreenMode EFFECTIVE_MODE);
+    virtual std::any                 layoutMessage(SLayoutMessageHeader, std::string);
+    virtual SWindowRenderLayoutHints requestRenderHints(PHLWINDOW);
+    virtual void                     switchWindows(PHLWINDOW, PHLWINDOW);
+    virtual void                     moveWindowTo(PHLWINDOW, const std::string& dir, bool silent);
+    virtual void                     alterSplitRatio(PHLWINDOW, float, bool);
+    virtual std::string              getLayoutName();
+    virtual void                     replaceWindowDataWith(PHLWINDOW from, PHLWINDOW to);
+    virtual Vector2D                 predictSizeForNewWindowTiled();
+
+    virtual void                     onEnable();
+    virtual void                     onDisable();
+    virtual void                     onWindowFocusChange(PHLWINDOW w);
 };

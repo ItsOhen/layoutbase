@@ -1,5 +1,8 @@
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/includes.hpp>
+
+#include "src/Layout.hpp"
+
 APICALL EXPORT std::string PLUGIN_API_VERSION() {
     return HYPRLAND_API_VERSION;
 }
@@ -19,7 +22,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     }
 
 #endif // !DEBUG
-    bool success = true;
+    bool   success = true;
+    Layout layout;
     return {"Layout: Accordion", "Adds the accordion layout to hyprland", "Ergon", "0.1"};
 }
 
