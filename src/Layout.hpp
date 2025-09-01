@@ -2,6 +2,34 @@
 #include <hyprutils/math/Box.hpp>
 #include <src/layout/IHyprLayout.hpp>
 
+struct Window {
+    PHLWINDOW handle;
+    CBox      location;
+};
+
+typedef std::vector<Window> Windows;
+
+class Layout;
+class Workspace {
+  public:
+    Workspace(Layout* layout, PHLWORKSPACE workspace, PHLMONITOR monitor) : layout(layout), workspace(workspace), monitor(monitor) {};
+    void            add(PHLWINDOW);
+    void            remove(PHLWINDOW);
+
+    void            update();
+    void            updateAccordion();
+
+    CBox const      getSize();
+
+    PHLWORKSPACEREF workspace;
+    PHLMONITORREF   monitor;
+    Windows         windows;
+    int             index = 0;
+    Layout*         layout;
+};
+
+typedef std::vector<Workspace> Workspaces;
+
 class Layout : public IHyprLayout {
   public:
     Layout() {};
@@ -27,4 +55,9 @@ class Layout : public IHyprLayout {
     virtual void                     onEnable();
     virtual void                     onDisable();
     virtual void                     onWindowFocusChange(PHLWINDOW w);
+
+    PHLWINDOW                        focusedWindow;
+
+  private:
+    Workspaces workspaces;
 };

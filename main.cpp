@@ -8,6 +8,7 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 }
 
 static HANDLE                          PHANDLE = nullptr;
+UP<Layout>                             g_pLayout;
 
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
@@ -22,11 +23,13 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     }
 
 #endif // !DEBUG
-    bool   success = true;
-    Layout layout;
+    bool success = true;
+    g_pLayout    = makeUnique<Layout>();
+    HyprlandAPI::addLayout(PHANDLE, "accordion", g_pLayout.get());
     return {"Layout: Accordion", "Adds the accordion layout to hyprland", "Ergon", "0.1"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
-    ;
+    HyprlandAPI::removeLayout(PHANDLE, g_pLayout.get());
+    g_pLayout.reset();
 }

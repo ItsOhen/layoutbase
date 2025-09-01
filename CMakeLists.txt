@@ -17,6 +17,7 @@ file(GLOB_RECURSE SRC "*.cpp")
 
 # Create a shared library named after the folder
 add_library(${PROJECT_NAME} SHARED ${SRC})
+set_target_properties(${PROJECT_NAME} PROPERTIES PREFIX "")
 
 # -----------------------------
 # Dependencies via pkg-config
