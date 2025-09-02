@@ -43,69 +43,61 @@ void Workspace::updateAccordion() {
     if (count == 0 || !layout->focusedWindow)
         return;
 
-    const double padding = PADDING;
+    const auto   fullSize = getSize();
+    const double W        = fullSize.w;
+    const double H        = fullSize.h;
+    const double PAD      = PADDING;
 
-    auto         it = std::find_if(windows.begin(), windows.end(), [&](const Window& win) { return win.handle == layout->focusedWindow; });
+    auto         apply = [&](Window& w, const CBox& loc, const CBox& click) {
+        w.location = loc;
+        w.handle->setHidden(false);
+        w.handle->m_position      = click.pos();
+        w.handle->m_size          = click.size();
+        *w.handle->m_realPosition = loc.pos();
+        *w.handle->m_realSize     = loc.size();
+        w.handle->updateWindowData();
+        w.handle->updateWindowDecos();
+    };
+
+    if (count == 1) {
+        apply(windows[0], fullSize, fullSize);
+        return;
+    }
+
+    auto it = std::find_if(windows.begin(), windows.end(), [&](const Window& w) { return w.handle == layout->focusedWindow; });
+
     if (it == windows.end())
         return;
-    const int    focused_index = std::distance(windows.begin(), it);
-
-    const auto   fullSize  = getSize();
-    const double mainWidth = fullSize.w;
+    const int focusedIndex = std::distance(windows.begin(), it);
 
     for (int i = 0; i < count; ++i) {
-        auto&     w   = windows[i];
-        const int rel = i - focused_index;
+        auto& w   = windows[i];
+        int   rel = i - focusedIndex;
 
-        w.location     = fullSize;
-        CBox clickable = w.location;
-
-        if (count == 1) {
-            w.location.w = mainWidth;
-            clickable    = w.location;
-            w.handle->setHidden(false);
-
-        } else if (rel == -1) {
-            clickable.x  = fullSize.x;
-            clickable.w  = padding;
-            w.location.w = mainWidth - padding * 2;
-            w.handle->setHidden(false);
-
-        } else if (rel == 0) {
-            if (focused_index == 0) {
-                w.location.w = mainWidth - padding;
-                clickable    = w.location;
-            } else if (focused_index == count - 1) {
-                w.location.x += padding;
-                w.location.w = mainWidth - padding;
-                clickable    = w.location;
-            } else {
-                w.location.x += padding;
-                w.location.w = mainWidth - padding * 2;
-                clickable    = w.location;
-            }
-            w.handle->setHidden(false);
-
-        } else if (rel == 1) {
-            clickable.x  = fullSize.x + mainWidth - padding;
-            clickable.w  = padding;
-            w.location.x = fullSize.x + padding * 2;
-            w.location.w = mainWidth - padding * 2;
-            w.handle->setHidden(false);
-
-        } else {
+        if (rel < -1 || rel > 1) {
             w.handle->setHidden(true);
+            continue;
         }
 
-        if (!w.handle->isHidden()) {
-            w.handle->m_position = clickable.pos();
-            w.handle->m_size     = clickable.size();
+        const bool   hasLeft  = focusedIndex > 0;
+        const bool   hasRight = focusedIndex < count - 1;
 
-            *w.handle->m_realPosition = w.location.pos();
-            *w.handle->m_realSize     = w.location.size();
+        const double leftPad  = (rel == 0 && hasLeft) ? PAD : 0;
+        const double rightPad = (rel == 0 && hasRight) ? PAD : 0;
 
-            w.handle->updateWindowData();
-        }
+        // Real location for renderer
+        CBox loc;
+        loc.x = fullSize.x + (rel == 1 ? 2 * PAD : leftPad);
+        loc.y = fullSize.y;
+        loc.w = (rel == 0) ? W - leftPad - rightPad : W - 2 * PAD;
+        loc.h = H;
+
+        // Clickable strip
+        CBox click = fullSize;
+        click.x    = std::clamp(fullSize.x + (rel == -1 ? 0 : (rel == 0 ? leftPad : W - PAD)), fullSize.x, fullSize.x + W);
+        click.w    = std::clamp((rel == 0) ? W - leftPad - rightPad : PAD, 0.0, W);
+
+        apply(w, loc, click);
     }
 }
 
@@ -144,6 +136,7 @@ void Layout::onWindowCreatedTiling(PHLWINDOW window, eDirection direction) {
         workspace = std::prev(workspaces.end());
     }
     workspace->add(window);
+    g_pCompositor->focusWindow(window);
 }
 
 void Layout::onWindowRemovedTiling(PHLWINDOW window) {
