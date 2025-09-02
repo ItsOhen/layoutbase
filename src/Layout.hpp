@@ -19,6 +19,7 @@ class Workspace {
     void            update();
     void            updateAccordion();
 
+    CBox            applyConstraints(const CBox& box) const;
     CBox const      getSize();
 
     PHLWORKSPACEREF workspace;
@@ -56,7 +57,7 @@ class Layout : public IHyprLayout {
     virtual void                     onDisable();
     virtual void                     onWindowFocusChange(PHLWINDOW w);
 
-    PHLWINDOW                        focusedWindow;
+    PHLWINDOW                        focusedWindow = nullptr;
 
   private:
     Workspaces workspaces;

@@ -39,69 +39,95 @@ void Workspace::update() {
 }
 
 void Workspace::updateAccordion() {
-    const auto width  = getSize().w;
-    const auto height = getSize().h;
-    const auto count  = windows.size();
+    const int count = windows.size();
     if (count == 0 || !layout->focusedWindow)
         return;
 
-    const int padding       = PADDING;
-    const int focused_index = std::distance(windows.begin(), std::find_if(windows.begin(), windows.end(), [&](const Window& win) { return win.handle == layout->focusedWindow; }));
+    const double padding = PADDING;
 
-    int       main_width = (count == 1) ? width : (focused_index == 0 || focused_index == count - 1) ? width - padding : width - 2 * padding;
+    auto         it = std::find_if(windows.begin(), windows.end(), [&](const Window& win) { return win.handle == layout->focusedWindow; });
+    if (it == windows.end())
+        return;
+    const int    focused_index = std::distance(windows.begin(), it);
+
+    const auto   fullSize  = getSize();
+    const double mainWidth = fullSize.w;
 
     for (int i = 0; i < count; ++i) {
-        auto& w      = windows[i];
-        w.location.h = height;
-        w.location.w = main_width;
-        w.location.y = 0;
+        auto&     w   = windows[i];
+        const int rel = i - focused_index;
 
-        bool hidden = true;
+        w.location     = fullSize;
+        CBox clickable = w.location;
+
         if (count == 1) {
-            w.location.x = 0;
-            hidden       = false;
-        } else if (focused_index == 0) {
-            if (i == focused_index) {
-                w.location.x = 0;
-                hidden       = false;
-            } else if (i == focused_index + 1) {
-                w.location.x = padding;
-                hidden       = false;
+            w.location.w = mainWidth;
+            clickable    = w.location;
+            w.handle->setHidden(false);
+
+        } else if (rel == -1) {
+            clickable.x  = fullSize.x;
+            clickable.w  = padding;
+            w.location.w = mainWidth - padding * 2;
+            w.handle->setHidden(false);
+
+        } else if (rel == 0) {
+            if (focused_index == 0) {
+                w.location.w = mainWidth - padding;
+                clickable    = w.location;
+            } else if (focused_index == count - 1) {
+                w.location.x += padding;
+                w.location.w = mainWidth - padding;
+                clickable    = w.location;
             } else {
-                w.location.x = 0;
+                w.location.x += padding;
+                w.location.w = mainWidth - padding * 2;
+                clickable    = w.location;
             }
-        } else if (focused_index == count - 1) {
-            if (i == focused_index - 1) {
-                w.location.x = 0;
-                hidden       = false;
-            } else if (i == focused_index) {
-                w.location.x = padding;
-                hidden       = false;
-            } else {
-                w.location.x = padding;
-            }
+            w.handle->setHidden(false);
+
+        } else if (rel == 1) {
+            clickable.x  = fullSize.x + mainWidth - padding;
+            clickable.w  = padding;
+            w.location.x = fullSize.x + padding * 2;
+            w.location.w = mainWidth - padding * 2;
+            w.handle->setHidden(false);
+
         } else {
-            if (i == focused_index - 1) {
-                w.location.x = 0;
-                hidden       = false;
-            } else if (i == focused_index) {
-                w.location.x = padding;
-                hidden       = false;
-            } else if (i == focused_index + 1) {
-                w.location.x = padding * 2;
-                hidden       = false;
-            } else {
-                w.location.x = padding;
-            }
+            w.handle->setHidden(true);
         }
 
-        w.handle->setHidden(hidden);
-        w.handle->m_position      = w.location.pos();
-        w.handle->m_size          = w.location.size();
-        *w.handle->m_realPosition = w.location.pos();
-        *w.handle->m_realSize     = w.location.size();
-        w.handle->updateWindowData();
+        if (!w.handle->isHidden()) {
+            w.handle->m_position = clickable.pos();
+            w.handle->m_size     = clickable.size();
+
+            *w.handle->m_realPosition = w.location.pos();
+            *w.handle->m_realSize     = w.location.size();
+
+            w.handle->updateWindowData();
+        }
     }
+}
+
+CBox Workspace::applyConstraints(const CBox& baseBox) const {
+    CBox translatedBox = baseBox;
+    translatedBox.translate(monitor->m_reservedTopLeft);
+
+    CBox usable{Vector2D(0, 0), monitor->m_size - monitor->m_reservedTopLeft - monitor->m_reservedBottomRight};
+
+    CBox result = translatedBox.intersection(usable);
+
+    // 4. Apply gaps out
+    static auto gapsOutCfg = CConfigValue<Hyprlang::CUSTOMTYPE>("general:gaps_out");
+    auto*       gapsOut    = (CCssGapData*)(gapsOutCfg.ptr())->getData();
+
+    result.translate({(double)gapsOut->m_left, (double)gapsOut->m_top});
+    result.w -= (gapsOut->m_left + gapsOut->m_right);
+    result.h -= (gapsOut->m_top + gapsOut->m_bottom);
+
+    result.noNegativeSize();
+
+    return result;
 }
 
 CBox const Workspace::getSize() {
@@ -140,6 +166,8 @@ void Layout::recalculateMonitor(const MONITORID& monitorid) {
 }
 
 void Layout::recalculateWindow(PHLWINDOW window) {
+    if (!window)
+        return;
     const auto workspace = std::ranges::find_if(workspaces, [window](const auto& w) { return w.workspace == window->m_workspace; });
     if (workspace != workspaces.end()) {
         workspace->updateAccordion();
@@ -197,6 +225,7 @@ void Layout::onDisable() {
     ;
 }
 void Layout::onWindowFocusChange(PHLWINDOW window) {
+    IHyprLayout::onWindowFocusChange(window);
     focusedWindow = window;
     recalculateWindow(window);
 }
